@@ -42,6 +42,7 @@ def create_app(
         docs_url=None,      # Hardened: disable Swagger exposure by default
         redoc_url=None,
         openapi_url=None,
+        telemetry={"tracing": False, "metrics": False, "logs": False},
     )
 
     if verifier is None:

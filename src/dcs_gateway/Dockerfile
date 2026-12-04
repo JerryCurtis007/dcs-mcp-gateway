@@ -1,13 +1,18 @@
 # Hardened Rootless Python 3.12 Container for DCS-MCP Gateway (UID 10001)
-FROM python:3.12.7-slim-bookworm
+FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src
 
 WORKDIR /app
+RUN apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
 
 COPY src/ ./src/
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser && \

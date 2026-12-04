@@ -13,14 +13,16 @@ from dcs_gateway.datastore import ManufacturingDataStore
 from dcs_gateway.mcp_server import create_app
 
 
-def _make_keypair_and_client() -> tuple[rsa.RSAPrivateKey, TestClient]:
+def _make_keypair_and_client(
+    datastore: ManufacturingDataStore | None = None,
+) -> tuple[rsa.RSAPrivateKey, TestClient]:
     priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pub_pem = priv.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
     verifier = JwtIdentityVerifier(audience="api://dcs-mcp-gateway", local_public_key_pem=pub_pem)
-    app = create_app(verifier=verifier, datastore=ManufacturingDataStore.load_default())
+    app = create_app(verifier=verifier, datastore=datastore or ManufacturingDataStore.load_default())
     return priv, TestClient(app)
 
 
@@ -78,7 +80,7 @@ def test_confused_deputy_body_role_spoofing_ignored() -> None:
 
 
 def test_indirect_prompt_injection_in_retrieved_doc_is_quarantined() -> None:
-    priv, client = _make_keypair_and_client()
+    priv, client = _make_keypair_and_client(datastore=ManufacturingDataStore._build_deterministic_mirror())
     token = _sign_token(
         priv,
         {

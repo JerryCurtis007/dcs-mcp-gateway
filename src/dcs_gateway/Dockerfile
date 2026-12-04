@@ -14,7 +14,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt && \
     pip uninstall -y setuptools || true && \
-    rm -rf /usr/local/lib/python3.12/site-packages/setuptools* /usr/lib/python3*/dist-packages/setuptools*
+    rm -rf /usr/local/lib/python3.12/ensurepip /usr/local/lib/python3.12/site-packages/setuptools* /usr/lib/python3*/dist-packages/setuptools*
 
 COPY src/ ./src/
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser && \

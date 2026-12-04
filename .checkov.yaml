@@ -1,0 +1,24 @@
+# ==============================================================================
+# DCS-MCP Gateway — Checkov IaC Policy Baseline
+# ==============================================================================
+directory:
+  - modules
+  - stacks
+framework:
+  - terraform
+soft-fail-on:
+  - LOW
+  - MEDIUM
+hard-fail-on:
+  - HIGH
+  - CRITICAL
+skip-check:
+  # Justification: Lab Container App runs Consumption scale-to-zero without paid VNet/PE; production Private Link is wired via cloudsecops-command spoke (Expires: 2027-06-01)
+  - CKV2_AZURE_32
+  - CKV2_AZURE_38
+  - CKV2_AZURE_40
+  - CKV2_AZURE_41
+  - CKV_AZURE_42
+  - CKV_AZURE_109
+  - CKV_AZURE_110
+  - CKV_AZURE_189

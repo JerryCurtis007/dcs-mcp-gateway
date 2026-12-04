@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "hashicorp.terraform",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-azuretools.vscode-docker",
+    "ms-azuretools.vscode-azureresourcegroups",
+    "redhat.vscode-yaml",
+    "bridgecrew.checkov",
+    "hediet.vscode-drawio"
+  ]
+}

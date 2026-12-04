@@ -1,0 +1,40 @@
+# ==============================================================================
+# DCS-MCP Gateway — Git Ignore Rules (Security & Repository Hygiene)
+# ==============================================================================
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfplan
+crash.log
+*.tfvars
+!*.tfvars.example
+override.tf
+*_override.tf
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+node_modules/
+
+audit_reports/
+eval_reports/
+synthetic_data/
+sboms/
+sbom-*.spdx.json
+*.db
+*.sqlite
+*.jsonl
+
+.env
+.env.*
+*.pem
+*.key
+
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.zip

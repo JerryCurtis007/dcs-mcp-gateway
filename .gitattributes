@@ -1,0 +1,16 @@
+# Enforce consistent Unix LF line endings across WSL2, Linux CI, and Windows
+* text=auto eol=lf
+*.sh text=auto eol=lf
+*.py text=auto eol=lf
+*.tf text=auto eol=lf
+*.tfvars text=auto eol=lf
+*.hcl text=auto eol=lf
+*.yaml text=auto eol=lf
+*.yml text=auto eol=lf
+*.md text=auto eol=lf
+*.json text=auto eol=lf
+*.jsonl text=auto eol=lf
+*.drawio text=auto eol=lf
+Dockerfile text=auto eol=lf
+*.png binary
+*.zip binary

@@ -1,0 +1,87 @@
+# ==============================================================================
+# DCS-MCP Gateway — Shift-Left DevSecOps CI/CD Pipeline (.gitlab-ci.yml)
+# Merges AI-ST security evaluation directly into the DCS-MCP Gateway CI gates:
+#   1. Secret Detection (Gitleaks)
+#   2. Python Bandit SAST + Policy Oracle Matrix + Mutation Test + Law 25/JWT Tests
+#   3. IaC Policy Audit (Checkov)
+#   4. Container Supply Chain (Rootless Gateway Build + Syft SPDX SBOM + Trivy)
+#   5. Terraform Format & Validate across all 2 stacks
+# ==============================================================================
+stages:
+  - secret-scan
+  - security-eval-and-sast
+  - container-supply-chain
+  - terraform-validate
+
+variables:
+  TF_IN_AUTOMATION: "true"
+  PYTHONPATH: ".:src"
+  SYFT_IMAGE: "anchore/syft:v1.18.1"
+  TRIVY_IMAGE: "aquasec/trivy:0.58.1"
+
+gitleaks_repo_scan:
+  stage: secret-scan
+  image:
+    name: zricethezav/gitleaks:v8.21.2
+    entrypoint: [""]
+  script:
+    - gitleaks detect --source . --verbose --redact
+  allow_failure: false
+
+oracle_mutation_and_sast_gate:
+  stage: security-eval-and-sast
+  image: python:3.12.7-slim-bookworm
+  script:
+    - pip install --no-cache-dir -r requirements.txt bandit==1.8.0 pytest==8.3.4
+    - bandit -r src/ eval/ scripts/ -ll
+    - pytest tests/ -v
+    - python3 eval/run_authorization_harness.py --output eval_reports/authorization_harness_report.json
+  artifacts:
+    when: always
+    paths:
+      - eval_reports/authorization_harness_report.json
+    expire_in: 30 days
+  allow_failure: false
+
+checkov_iac_audit:
+  stage: security-eval-and-sast
+  image:
+    name: bridgecrew/checkov:3.2.340
+    entrypoint: [""]
+  script:
+    - checkov --config-file .checkov.yaml -d . --compact --quiet
+  allow_failure: false
+
+container_supply_chain_scan:
+  stage: container-supply-chain
+  image: docker:27.3.1
+  services:
+    - docker:27.3.1-dind
+  script:
+    - mkdir -p sboms
+    - docker pull "${SYFT_IMAGE}"
+    - docker pull "${TRIVY_IMAGE}"
+    - IMG_TAG="dcs-mcp-gateway:${CI_COMMIT_SHORT_SHA}"
+    - docker build -f src/dcs_gateway/Dockerfile -t "${IMG_TAG}" .
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${CI_PROJECT_DIR}/sboms:/out" "${SYFT_IMAGE}" "docker:${IMG_TAG}" -o "spdx-json=/out/sbom-dcs-mcp-${CI_COMMIT_SHORT_SHA}.spdx.json"
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "${TRIVY_IMAGE}" image --exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL --no-progress "${IMG_TAG}"
+  artifacts:
+    paths:
+      - sboms/sbom-*.spdx.json
+    expire_in: 30 days
+  allow_failure: false
+
+terraform_format_and_validate:
+  stage: terraform-validate
+  image:
+    name: hashicorp/terraform:1.11.4
+    entrypoint: [""]
+  script:
+    - terraform fmt -check -recursive modules/ stacks/
+    - |
+      set -euo pipefail
+      for stack in stacks/*; do
+        echo "=== Validating ${stack} ==="
+        (cd "${stack}" && terraform init -backend=false >/dev/null && terraform validate)
+      done
+  allow_failure: false

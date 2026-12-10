@@ -130,8 +130,8 @@ def test_two_concurrent_gateway_instances_restart_and_key_rotation_verify_in_one
     key_b = tmp_path / "replica_b.pem"
     key_rotated = tmp_path / "rotated_v2.pem"
 
-    replica1 = SignedAuditLedger(key_path=key_a, key_id="key-replica-a-v1", db_path=shared_db)
-    replica2 = SignedAuditLedger(key_path=key_b, key_id="key-replica-b-v1", db_path=shared_db)
+    replica1 = SignedAuditLedger(key_path=key_a, key_id="key-replica-a-v1", db_path=shared_db)  # gitleaks:allow
+    replica2 = SignedAuditLedger(key_path=key_b, key_id="key-replica-b-v1", db_path=shared_db)  # gitleaks:allow
 
     def write_batch(instance: SignedAuditLedger, prefix: str) -> None:
         for i in range(10):
@@ -154,8 +154,8 @@ def test_two_concurrent_gateway_instances_restart_and_key_rotation_verify_in_one
         f2.result()
 
     # Both instances restart; one retains key_a, the other rotates to a brand-new signing key
-    restarted1 = SignedAuditLedger(key_path=key_a, key_id="key-replica-a-v1", db_path=shared_db)
-    rotated2 = SignedAuditLedger(key_path=key_rotated, key_id="key-rotated-v2", db_path=shared_db)
+    restarted1 = SignedAuditLedger(key_path=key_a, key_id="key-replica-a-v1", db_path=shared_db)  # gitleaks:allow
+    rotated2 = SignedAuditLedger(key_path=key_rotated, key_id="key-rotated-v2", db_path=shared_db)  # gitleaks:allow
 
     restarted1.record(
         caller_oid="post-restart-1",

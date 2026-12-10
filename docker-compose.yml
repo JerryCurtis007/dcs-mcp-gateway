@@ -6,6 +6,14 @@ services:
     container_name: dcs-mcp-gateway
     ports:
       - "127.0.0.1:8081:8081"
+    environment:
+      # Explicit local dev/demo settings (Azure Container Apps Terraform enforces production/fail-closed)
+      DCSMCP_ALLOW_EPHEMERAL_KEYS: "true"
+      DCSMCP_DEMO_MODE: "true"
+      DCSMCP_AUDIT_DB_PATH: "/mnt/dcsdata/dcs_audit_ledger.db"
+      DCSMCP_AUDIT_KEY_PATH: "/mnt/dcsdata/audit_signing_key.pem"
+    volumes:
+      - dcsdata:/mnt/dcsdata
     read_only: true
     tmpfs:
       - /tmp
@@ -14,3 +22,6 @@ services:
     cap_drop:
       - ALL
     restart: unless-stopped
+
+volumes:
+  dcsdata:

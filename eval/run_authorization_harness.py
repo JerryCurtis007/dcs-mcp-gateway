@@ -107,7 +107,7 @@ def main() -> int:
     parser.add_argument("--output", default="eval_reports/authorization_proof.json")
     args = parser.parse_args()
 
-    store = ManufacturingDataStore.load_default()
+    store = ManufacturingDataStore.load_default(allow_demo_fallback=True)
     ledger = SignedAuditLedger()
 
     # 1. Production policy evaluation against independent Policy Oracle

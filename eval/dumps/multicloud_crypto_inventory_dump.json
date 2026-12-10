@@ -1,0 +1,84 @@
+{
+  "dataset_label": "100% synthetic multi-cloud cryptographic inventory dump (zero company files)",
+  "generated_for": "Canada CCCS ITSM.40.001 PQC Readiness & CycloneDX 1.6 CBOM Audit",
+  "assets": [
+    {
+      "asset_id": "az-kv-cmk-sql-01",
+      "cloud": "Azure",
+      "region": "canadacentral",
+      "service": "Azure Key Vault (Standard/HSM)",
+      "purpose": "Azure SQL & ADLS Gen2 TDE / Envelope Key Wrap",
+      "algorithm": "RSA-2048",
+      "key_type": "asymmetric-kex-wrap",
+      "data_confidentiality_years": 10,
+      "estimated_migration_years": 2,
+      "internet_exposed": false,
+      "criticality": "HIGH"
+    },
+    {
+      "asset_id": "az-kv-oct-hsm-wrap-01",
+      "cloud": "Azure",
+      "region": "canadacentral",
+      "service": "Azure Key Vault Premium / Managed HSM",
+      "purpose": "Symmetric Key Wrap (AES-KW) protecting .NET 10 runtime ML-DSA-65 keys",
+      "algorithm": "AES-256-GCM",
+      "key_type": "symmetric-wrap",
+      "data_confidentiality_years": 15,
+      "estimated_migration_years": 0,
+      "internet_exposed": false,
+      "criticality": "HIGH"
+    },
+    {
+      "asset_id": "az-apim-tls-edge-01",
+      "cloud": "Azure",
+      "region": "canadacentral",
+      "service": "Azure APIM / Front Door Ingress",
+      "purpose": "External HTTPS TLS 1.3 termination for ERP/PDM & MCP clients",
+      "algorithm": "TLS1.3-ECDHE-P256-RSA2048",
+      "key_type": "tls-transport",
+      "data_confidentiality_years": 12,
+      "estimated_migration_years": 1,
+      "internet_exposed": true,
+      "criticality": "CRITICAL"
+    },
+    {
+      "asset_id": "entra-jwks-obo-01",
+      "cloud": "Microsoft Entra ID",
+      "region": "global-ca",
+      "service": "Entra ID / Entra Agent ID JWKS",
+      "purpose": "Short-lived RS256 Bearer OBO & Agent ID JWT validation (1h lifetime)",
+      "algorithm": "RS256-RSA2048",
+      "key_type": "ephemeral-jwt-signing",
+      "data_confidentiality_years": 1,
+      "estimated_migration_years": 2,
+      "internet_exposed": true,
+      "criticality": "MEDIUM"
+    },
+    {
+      "asset_id": "ot-opcua-x509-01",
+      "cloud": "On-Premises Purdue L3.5",
+      "region": "montreal-plant-03",
+      "service": "Prima Power OPC-UA Edge Bridge",
+      "purpose": "Long-lived device mTLS cert for export-controlled shop-floor telemetry",
+      "algorithm": "ECDSA-P256",
+      "key_type": "device-identity-cert",
+      "data_confidentiality_years": 15,
+      "estimated_migration_years": 3,
+      "internet_exposed": false,
+      "criticality": "CRITICAL"
+    },
+    {
+      "asset_id": "aws-kms-mldsa65-root-01",
+      "cloud": "AWS",
+      "region": "ca-central-1",
+      "service": "AWS KMS (FIPS 140-3 Level 3 HSM)",
+      "purpose": "Cross-cloud Post-Quantum audit-ledger anchor & container supply-chain root signing",
+      "algorithm": "ML-DSA-65",
+      "key_type": "pqc-signature",
+      "data_confidentiality_years": 20,
+      "estimated_migration_years": 0,
+      "internet_exposed": false,
+      "criticality": "HIGH"
+    }
+  ]
+}

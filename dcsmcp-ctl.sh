@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# DCS-MCP Gateway (v0.1.0) — Unified WSL2 CLI Orchestrator (dcsmcp-ctl.sh)
+# DCS-MCP Gateway (v0.3.0) — Unified WSL2 CLI Orchestrator (dcsmcp-ctl.sh)
 # Mirrors cloudsecops-command & mfg-integration-hub CLI standards.
 # ==============================================================================
 set -Eeuo pipefail
@@ -13,12 +13,13 @@ PYTHON_BIN="$( [[ -x "${VENV_PY}" ]] && echo "${VENV_PY}" || echo "python3" )"
 
 usage() {
   cat <<'EOF'
-DCS-MCP Gateway v0.1.0 CLI Orchestrator (dcsmcp-ctl.sh)
+DCS-MCP Gateway v0.3.0 CLI Orchestrator (dcsmcp-ctl.sh)
 
 Usage:
   ./dcsmcp-ctl.sh setup-wsl [--skip-docker]    # Bootstrap WSL2 toolchain
   ./dcsmcp-ctl.sh doctor                       # Verify local WSL2 tools & Python venv
-  ./dcsmcp-ctl.sh test-oracle                  # Run $0 pytest + Authorization Proof Harness + Mutation Test
+  ./dcsmcp-ctl.sh test-oracle                  # Run $0 pytest + 4,096-check Policy Oracle + Mutation Test
+  ./dcsmcp-ctl.sh audit-cbom                   # Run $0 CycloneDX 1.6 CBOM, ITSM.40.001 & PQC MTU benchmark
   ./dcsmcp-ctl.sh test-redteam                 # Run Promptfoo OWASP LLM01/02/06 CI eval (requires npx)
   ./dcsmcp-ctl.sh validate                     # Offline terraform fmt -check + validate + Bandit + Checkov
   ./dcsmcp-ctl.sh preflight                    # Verify Azure login & remote state env
@@ -26,6 +27,7 @@ Usage:
   ./dcsmcp-ctl.sh sync-state                   # Ensure both state containers exist
   ./dcsmcp-ctl.sh plan                         # Init & terraform plan stacks 01 -> 02
   ./dcsmcp-ctl.sh deploy                       # Init, plan & apply stacks 01 -> 02
+  ./dcsmcp-ctl.sh sync-feeds                   # Upload MfgHub SQLite & Gold IoT feeds to /mnt/dcsdata Azure File Share
   ./dcsmcp-ctl.sh verify                       # Post-deploy Azure compliance posture audit (exit 0/2)
   ./dcsmcp-ctl.sh status                       # FinOps active resource check + git status
   ./dcsmcp-ctl.sh park                         # Non-destructive FinOps park (destroys Stack 02 Container App)
@@ -34,7 +36,8 @@ Usage:
 
 Runtime Environment Overrides:
   DCSMCP_ALERT_EMAIL=secops@yourdomain.com     # FinOps budget notification email
-  DCSMCP_BUDGET_CAD=20                         # Monthly FinOps alert threshold (CAD)
+  DCSMCP_BUDGET_CAD=10                         # Monthly FinOps alert threshold (strict <= $10 CAD tax-inclusive)
+  DCSMCP_CONTAINER_IMAGE=acr.azurecr.io/dcs-mcp-gateway:v0.3.0 # Required ACR image for Stack 02 deploy
   DCSMCP_SHARED_DB_PATH=/path/to/mfg_canonical.db # Optional: point directly to Project 1 SQLite DB
 EOF
 }
@@ -87,7 +90,34 @@ build_runtime_var_args() {
   has_tf_var "${vars_file}" "alert_email" && \
     RUNTIME_VAR_ARGS+=("-var=alert_email=${DCSMCP_ALERT_EMAIL:-secops-alerts@example.com}") || true
   has_tf_var "${vars_file}" "monthly_budget_cad" && \
-    RUNTIME_VAR_ARGS+=("-var=monthly_budget_cad=${DCSMCP_BUDGET_CAD:-20}") || true
+    RUNTIME_VAR_ARGS+=("-var=monthly_budget_cad=${DCSMCP_BUDGET_CAD:-10}") || true
+  if [[ -n "${DCSMCP_CONTAINER_IMAGE:-}" ]] && has_tf_var "${vars_file}" "container_image"; then
+    RUNTIME_VAR_ARGS+=("-var=container_image=${DCSMCP_CONTAINER_IMAGE}")
+  fi
+  if [[ -n "${DCSMCP_ENTRA_JWKS_URL:-}" ]] && has_tf_var "${vars_file}" "entra_jwks_url"; then
+    RUNTIME_VAR_ARGS+=("-var=entra_jwks_url=${DCSMCP_ENTRA_JWKS_URL}")
+  fi
+  if [[ -n "${DCSMCP_JWT_ISSUER:-}" ]] && has_tf_var "${vars_file}" "entra_issuer"; then
+    RUNTIME_VAR_ARGS+=("-var=entra_issuer=${DCSMCP_JWT_ISSUER}")
+  fi
+  if [[ -n "${DCSMCP_SHARED_DB_PATH:-}" ]] && has_tf_var "${vars_file}" "shared_db_path"; then
+    RUNTIME_VAR_ARGS+=("-var=shared_db_path=${DCSMCP_SHARED_DB_PATH}")
+  fi
+  if [[ -n "${DCSMCP_IOT_GOLD_PATH:-}" ]] && has_tf_var "${vars_file}" "iot_gold_path"; then
+    RUNTIME_VAR_ARGS+=("-var=iot_gold_path=${DCSMCP_IOT_GOLD_PATH}")
+  fi
+  if [[ -n "${DCSMCP_AUDIT_DB_PATH:-}" ]] && has_tf_var "${vars_file}" "audit_db_path"; then
+    RUNTIME_VAR_ARGS+=("-var=audit_db_path=${DCSMCP_AUDIT_DB_PATH}")
+  fi
+  if [[ -n "${DCSMCP_AUDIT_KEY_PATH:-}" ]] && has_tf_var "${vars_file}" "audit_key_path"; then
+    RUNTIME_VAR_ARGS+=("-var=audit_key_path=${DCSMCP_AUDIT_KEY_PATH}")
+  fi
+  if [[ -n "${DCSMCP_DEMO_MODE:-}" ]] && has_tf_var "${vars_file}" "enable_demo_mode"; then
+    RUNTIME_VAR_ARGS+=("-var=enable_demo_mode=${DCSMCP_DEMO_MODE}")
+  fi
+  if [[ -n "${DCSMCP_MAX_REPLICAS:-}" ]] && has_tf_var "${vars_file}" "max_replicas"; then
+    RUNTIME_VAR_ARGS+=("-var=max_replicas=${DCSMCP_MAX_REPLICAS}")
+  fi
 }
 
 run_stacks() {
@@ -118,7 +148,7 @@ run_stacks() {
 }
 
 wsl_doctor() {
-  echo "=== DCS-MCP Gateway v0.1.0 — WSL2 Workstation Doctor ==="
+  echo "=== DCS-MCP Gateway v0.3.0 — WSL2 Workstation Doctor ==="
   local ok=0
   check_item() {
     local label="$1"; shift
@@ -172,10 +202,39 @@ run_offline_validate() {
   echo "[SUCCESS] Offline validation complete."
 }
 
+sync_manufacturing_feeds() {
+  ensure_azure_login
+  require_cmd terraform
+  local rg sa share sql_src iot_src
+  rg="$(cd "${DCS_ROOT}/stacks/01-gateway-foundation" && terraform output -raw resource_group_name)"
+  sa="$(cd "${DCS_ROOT}/stacks/01-gateway-foundation" && terraform output -raw dcsdata_storage_account_name)"
+  share="$(cd "${DCS_ROOT}/stacks/01-gateway-foundation" && terraform output -raw dcsdata_file_share_name)"
+  sql_src="${DCSMCP_LOCAL_SQL_FEED:-${DCS_ROOT}/../mfg-integration-hub/synthetic_data/mfg_canonical.db}"
+  iot_src="${DCSMCP_LOCAL_IOT_FEED:-${DCS_ROOT}/../mfg-integration-hub/synthetic_data/lakehouse/gold/iot_cell_anomalies_dcs.json}"
+
+  [[ -f "${sql_src}" ]] || { echo "[ERROR] Missing SQL feed: ${sql_src} (run mfg-integration-hub simulator first)" >&2; exit 1; }
+  [[ -f "${iot_src}" ]] || { echo "[ERROR] Missing Gold IoT feed: ${iot_src} (run mfg-integration-hub medallion pipeline first)" >&2; exit 1; }
+
+  local key
+  key="$(az storage account keys list --resource-group "${rg}" --account-name "${sa}" --query "[0].value" -o tsv)"
+  echo "=== Uploading manufacturing feeds to Azure File Share ${sa}/${share} (/mnt/dcsdata) ==="
+  az storage file upload --account-name "${sa}" --account-key "${key}" --share-name "${share}" \
+    --source "${sql_src}" --path "mfg_canonical.db" --output none
+  az storage file upload --account-name "${sa}" --account-key "${key}" --share-name "${share}" \
+    --source "${iot_src}" --path "iot_cell_anomalies_dcs.json" --output none
+  echo "[OK] Uploaded mfg_canonical.db and iot_cell_anomalies_dcs.json to ${sa}/${share}."
+}
+
 case "${1:-}" in
   setup-wsl)       shift; "${DCS_ROOT}/setup-wsl-workstation.sh" "$@" ;;
   doctor)          wsl_doctor ;;
   test-oracle)     run_oracle_suite ;;
+  audit-cbom)
+    mkdir -p "${DCS_ROOT}/audit_reports"
+    PYTHONPATH="${DCS_ROOT}:${DCS_ROOT}/src" "${PYTHON_BIN}" "${DCS_ROOT}/scripts/audit_pqc_cbom.py" \
+      --input-dump "${DCS_ROOT}/eval/dumps/multicloud_crypto_inventory_dump.json" \
+      --output "${DCS_ROOT}/audit_reports/itsm_40_001_cbom.cdx.json"
+    ;;
   test-redteam)
     require_cmd npx
     (cd "${DCS_ROOT}/eval" && npx --yes promptfoo@latest eval -c promptfooconfig.yaml)
@@ -186,6 +245,7 @@ case "${1:-}" in
   sync-state)      sync_state_containers ;;
   plan)            run_stacks "plan" ;;
   deploy)          run_stacks "deploy" ;;
+  sync-feeds)      sync_manufacturing_feeds ;;
   verify)
     ensure_azure_login
     mkdir -p "${DCS_ROOT}/audit_reports"

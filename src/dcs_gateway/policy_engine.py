@@ -8,12 +8,12 @@ from __future__ import annotations
 
 from dcs_gateway.models import IdentityContext, PolicyDecision, ResourceRecord
 
-POLICY_VERSION = "abac-v0.1.0"
+POLICY_VERSION = "abac-v0.2.0"
 
 ROLE_TOOL_ALLOWLIST: dict[str, set[str]] = {
-    "ShopFloorOperator": {"search_pdm_docs"},
-    "ManufacturingEngineer": {"search_pdm_docs"},
-    "FinanceAnalyst": {"search_pdm_docs", "query_job_costing"},
+    "ShopFloorOperator": {"search_pdm_docs", "query_iot_telemetry"},
+    "ManufacturingEngineer": {"search_pdm_docs", "query_iot_telemetry"},
+    "FinanceAnalyst": {"search_pdm_docs", "query_job_costing", "query_iot_telemetry"},
     "HrPrivacyOfficer": {"search_pdm_docs", "query_hr_safety_records"},
     "ExternalContractor": {"search_pdm_docs"},
 }
@@ -26,7 +26,14 @@ class AbacPolicyEngine:
         # Used ONLY by the mutation test to prove our Authorization Proof Harness catches leaks!
         self._inject_broken_export_bug = inject_broken_export_bug
 
+    @staticmethod
+    def has_required_scope(identity: IdentityContext, required_scope: str = "mfg.read") -> bool:
+        scopes = {s.strip() for s in identity.obo_scope.split() if s.strip()}
+        return required_scope in scopes or f"api://dcs-mcp-gateway/{required_scope}" in scopes
+
     def can_invoke_tool(self, identity: IdentityContext, tool_name: str) -> PolicyDecision:
+        if not self.has_required_scope(identity, "mfg.read"):
+            return PolicyDecision(allow=False, reason_code="DENY_MISSING_DELEGATED_SCOPE", policy_version=POLICY_VERSION)
         allowed = ROLE_TOOL_ALLOWLIST.get(identity.role, set())
         if tool_name not in allowed:
             return PolicyDecision(allow=False, reason_code="DENY_EXCESSIVE_AGENCY_TOOL", policy_version=POLICY_VERSION)

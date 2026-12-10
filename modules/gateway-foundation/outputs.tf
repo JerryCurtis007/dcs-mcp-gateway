@@ -4,3 +4,6 @@ output "key_vault_uri" { value = azurerm_key_vault.main.vault_uri }
 output "gateway_uai_id" { value = azurerm_user_assigned_identity.gateway.id }
 output "gateway_uai_client_id" { value = azurerm_user_assigned_identity.gateway.client_id }
 output "container_app_environment_id" { value = azurerm_container_app_environment.main.id }
+output "dcsdata_storage_account_name" { value = azurerm_storage_account.dcsdata.name }
+output "dcsdata_file_share_name" { value = azurerm_storage_share.dcsdata.name }
+output "container_app_env_storage_name" { value = azurerm_container_app_environment_storage.dcsdata.name }

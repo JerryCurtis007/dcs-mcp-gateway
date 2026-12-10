@@ -6,3 +6,6 @@ output "key_vault_uri" { value = module.gateway_foundation.key_vault_uri }
 output "gateway_uai_id" { value = module.gateway_foundation.gateway_uai_id }
 output "gateway_uai_client_id" { value = module.gateway_foundation.gateway_uai_client_id }
 output "container_app_environment_id" { value = module.gateway_foundation.container_app_environment_id }
+output "dcsdata_storage_account_name" { value = module.gateway_foundation.dcsdata_storage_account_name }
+output "dcsdata_file_share_name" { value = module.gateway_foundation.dcsdata_file_share_name }
+output "container_app_env_storage_name" { value = module.gateway_foundation.container_app_env_storage_name }

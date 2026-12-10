@@ -12,6 +12,19 @@ terraform {
   }
 }
 
+data "azurerm_client_config" "current" {}
+
+locals {
+  resolved_jwks_url = coalesce(
+    var.entra_jwks_url,
+    "https://login.microsoftonline.com/${data.azurerm_client_config.current.tenant_id}/discovery/v2.0/keys"
+  )
+  resolved_issuer = coalesce(
+    var.entra_issuer,
+    "https://login.microsoftonline.com/${data.azurerm_client_config.current.tenant_id}/v2.0"
+  )
+}
+
 resource "azurerm_container_app" "gateway" {
   name                         = "ca-dcsmcp-gateway-cc-01"
   container_app_environment_id = var.container_app_environment_id
@@ -26,7 +39,13 @@ resource "azurerm_container_app" "gateway" {
 
   template {
     min_replicas = 0 # FinOps scale-to-zero ($0 idle)
-    max_replicas = 3
+    max_replicas = var.max_replicas
+
+    volume {
+      name         = "dcsdata"
+      storage_type = "AzureFile"
+      storage_name = var.container_app_env_storage_name
+    }
 
     container {
       name   = "dcs-mcp-gateway"
@@ -34,6 +53,19 @@ resource "azurerm_container_app" "gateway" {
       cpu    = 0.25
       memory = "0.5Gi"
 
+      volume_mounts {
+        name = "dcsdata"
+        path = "/mnt/dcsdata"
+      }
+
+      env {
+        name  = "DCSMCP_ENV"
+        value = "production"
+      }
+      env {
+        name  = "DCSMCP_ALLOW_EPHEMERAL_KEYS"
+        value = "false"
+      }
       env {
         name  = "DCSMCP_KEY_VAULT_URI"
         value = var.key_vault_uri
@@ -45,6 +77,38 @@ resource "azurerm_container_app" "gateway" {
       env {
         name  = "DCSMCP_JWT_AUDIENCE"
         value = "api://dcs-mcp-gateway"
+      }
+      env {
+        name  = "DCSMCP_ENTRA_JWKS_URL"
+        value = local.resolved_jwks_url
+      }
+      env {
+        name  = "DCSMCP_JWT_ISSUER"
+        value = local.resolved_issuer
+      }
+      env {
+        name  = "DCSMCP_DEMO_MODE"
+        value = tostring(var.enable_demo_mode)
+      }
+      env {
+        name  = "DCSMCP_SHARED_DB_PATH"
+        value = var.shared_db_path
+      }
+      env {
+        name  = "DCSMCP_IOT_GOLD_PATH"
+        value = var.iot_gold_path
+      }
+      env {
+        name  = "DCSMCP_AUDIT_DB_PATH"
+        value = var.audit_db_path
+      }
+      env {
+        name  = "DCSMCP_AUDIT_KEY_PATH"
+        value = var.audit_key_path
+      }
+      env {
+        name  = "DCSMCP_AUDIT_JOURNAL_MODE"
+        value = "DELETE" # SMB/CIFS-safe ACID journaling on Azure Files /mnt/dcsdata
       }
     }
   }

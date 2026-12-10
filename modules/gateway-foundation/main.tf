@@ -76,6 +76,49 @@ resource "azurerm_container_app_environment" "main" {
   tags                       = var.tags
 }
 
+# Durable persistent storage for /mnt/dcsdata (shared manufacturing feeds + transactional audit ledger + signing key)
+# 1 GiB Standard LRS Azure File Share (~$0.06 CAD/mo) keeps FinOps strictly <= $10 CAD/mo.
+resource "azurerm_storage_account" "dcsdata" {
+  name                            = "stdcsdata${random_string.suffix.result}"
+  resource_group_name             = var.resource_group_name
+  location                        = var.location
+  account_tier                    = "Standard"
+  account_replication_type        = "LRS"
+  account_kind                    = "StorageV2"
+  min_tls_version                 = "TLS1_2"
+  https_traffic_only_enabled      = true
+  allow_nested_items_to_be_public = false
+  shared_access_key_enabled       = true # Required by Azure Container Apps AzureFile SMB mount
+  default_to_oauth_authentication = true
+  tags                            = var.tags
+
+  share_properties {
+    retention_policy {
+      days = 7
+    }
+    smb {
+      versions                = ["SMB3.1.1"]
+      channel_encryption_type = ["AES-256-GCM"]
+    }
+  }
+}
+
+resource "azurerm_storage_share" "dcsdata" {
+  name               = "dcsdata"
+  storage_account_id = azurerm_storage_account.dcsdata.id
+  quota              = 1
+  enabled_protocol   = "SMB"
+}
+
+resource "azurerm_container_app_environment_storage" "dcsdata" {
+  name                         = "dcsdata-share"
+  container_app_environment_id = azurerm_container_app_environment.main.id
+  account_name                 = azurerm_storage_account.dcsdata.name
+  share_name                   = azurerm_storage_share.dcsdata.name
+  access_key                   = azurerm_storage_account.dcsdata.primary_access_key
+  access_mode                  = "ReadWrite"
+}
+
 resource "azurerm_consumption_budget_resource_group" "finops" {
   name              = "budget-dcsmcp-monthly"
   resource_group_id = var.resource_group_id
